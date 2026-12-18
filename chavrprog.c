@@ -21,9 +21,9 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
-#include <getopt.h>
 #include "ch341a.h"
 #include "cintelhex.h"
 #include <unistd.h>
@@ -182,32 +182,42 @@ void chip_erace(){
   usleep(10000);
 }
 
-void read_flash(int mem){//mem - addr in bytes from begining
+void read_flash(int mem){
 
-  data_buffer=malloc(TOT_MEM*2);//buffer for reading chip
-
-  unsigned char * tmp_buf=malloc(mem*4);
-  unsigned char * tmp_buf_in=malloc(mem*4);
-  unsigned char command=CMD_READ;
-  for(uint16_t i=0; i<mem;i++){
-    *tmp_buf=command;
-    tmp_buf++;
-    *tmp_buf=((i/2)>>8);
-    tmp_buf++;
-    *tmp_buf=((i/2) & 0xff);
-    tmp_buf++;
-    *tmp_buf=0x00;
-    tmp_buf++;
-    command^=(1<<3);
-
+  // mem - length in bytes to read
+  // max. 64k for now, more is not addressable in 16bit
+  
+  if (mem > 0xffff) {
+    printf("Reading flash larger than 64k is not supported.\nExiting...");
+    exit(-EINVAL);
   }
-  tmp_buf-=(mem*4);
 
-  ch341SpiStream(tmp_buf, tmp_buf_in,mem*4);
+  data_buffer = malloc(mem); //buffer for reading chip
 
+  unsigned char * tmp_buf = malloc(mem*4);
+  unsigned char * tmp_buf_in = malloc(mem*4);
+  unsigned char command = CMD_READ;
 
-  for(int i=3, j=0; i<(mem*4); i+=4,j++){
-    data_buffer[j]=tmp_buf_in[i];
+  for(uint16_t i = 0; i < mem; i++) {
+    *tmp_buf = command | ((i & 1) << 3);
+    tmp_buf++;
+    uint16_t word_addr = i >> 1;
+    *tmp_buf = word_addr >> 8;
+    tmp_buf++;
+    *tmp_buf = word_addr & 0xff;
+    tmp_buf++;
+    *tmp_buf = 0x00;
+    tmp_buf++;
+
+    if (i == mem - 1) break;
+  }
+
+  tmp_buf -= (mem*4);
+
+  ch341SpiStream(tmp_buf, tmp_buf_in, mem*4);
+
+  for(int i = 3, j = 0; i < (mem*4); i+=4, j++){
+    data_buffer[j] = tmp_buf_in[i];
   }
 }
 

@@ -32,6 +32,12 @@ const int cfg_eeprom;
 
 
 const devconf_t confset[]={
+  {"mega644",
+  {0x1E, 0x96, 0x09},
+  128,
+  256,
+  2048},
+
   {"mega328",
   {0x1E, 0x95, 0x14},
   64,
